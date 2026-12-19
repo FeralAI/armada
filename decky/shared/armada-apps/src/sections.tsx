@@ -1,8 +1,12 @@
 import { ButtonItem, DialogButton, Focusable, PanelSection, PanelSectionRow, Router } from "@decky/ui";
-import type { ReactNode } from "react";
-import { AppRow } from "./components/AppRow";
+import { useState, type ReactNode } from "react";
+import * as backend from "./backend";
+import { SteamNavigation } from "./components/SteamNavigation";
+import { useClaimFocus } from "./hooks/useClaimFocus";
+import { AppPickRow, AppRow } from "./components/AppRow";
 import { t } from "./i18n";
 import { backIcon, cancelIcon, updatesIcon } from "./icons";
+import { installableApps } from "./lib/installs";
 import { isActive, isCompatTool } from "./lib/updates";
 import type { CatalogApp, CatalogCategory } from "./types";
 import { UPDATES_VIEW, type useAppManager } from "./useAppManager";
@@ -45,15 +49,93 @@ export function AppRows({ manager, apps, detailed }: { manager: Manager; apps: C
   ))}</>;
 }
 
-// One catalog section: a back button and its apps.
-export function SectionScreen({ manager, category }: { manager: Manager; category: CatalogCategory }) {
+// B on a screen opened from another goes back to it instead of closing the QAM.
+// The screen takes focus when it opens: the button that opened it is gone.
+function BackOnB({ onBack, children }: { onBack: () => void; children: ReactNode }) {
+  const { nav, root } = useClaimFocus();
   return (
-    <PanelSection title={categoryTitle(category, manager.locale)}>
-      <PanelSectionRow>
-        <ButtonItem layout="below" onClick={() => manager.setView(null)}>{t("common.back")}</ButtonItem>
-      </PanelSectionRow>
-      <AppRows manager={manager} apps={manager.categoryApps(category.id)} />
-    </PanelSection>
+    <SteamNavigation
+      ref={root}
+      navRef={nav}
+      flow-children="column"
+      onCancelButton={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onBack();
+      }}
+      onCancelActionDescription={t("common.back")}
+    >
+      {children}
+    </SteamNavigation>
+  );
+}
+
+// Module scope, like the view: the QAM remounts the panel whenever it closes.
+let picking: { category: string; ids: string[] } | null = null;
+
+// One catalog section: a back button and its apps. With bulk, its apps that
+// are not installed can be picked and installed together.
+export function SectionScreen({ manager, category, bulk }: { manager: Manager; category: CatalogCategory; bulk?: boolean }) {
+  const [picked, setPickedState] = useState(picking?.category === category.id ? picking.ids : null);
+  const setPicked = (ids: string[] | null) => {
+    picking = ids ? { category: category.id, ids } : null;
+    setPickedState(ids);
+  };
+  const title = categoryTitle(category, manager.locale);
+  const apps = manager.categoryApps(category.id);
+  const installable = bulk ? installableApps(apps, manager.status, manager.jobs) : [];
+  if (picked) {
+    const chosen = installable.filter((app) => picked.includes(app.id)).map((app) => app.id);
+    const all = chosen.length === installable.length;
+    const install = () => {
+      setPicked(null);
+      manager.run(backend.installApps(chosen).then((queued) => manager.toast(title, t("bulk.queued", { count: queued.length }))));
+    };
+    return (
+      <BackOnB key="pick" onBack={() => setPicked(null)}>
+        <PanelSection title={title}>
+          <PanelSectionRow>
+            <Focusable className="armada-store-toolbar">
+              <DialogButton className="armada-store-tool" aria-label={t("common.back")}
+                onOKActionDescription={t("common.back")} onClick={() => setPicked(null)}>{backIcon}</DialogButton>
+              <DialogButton className="armada-store-primary" disabled={!chosen.length} onClick={install}>
+                {chosen.length ? `${t("bulk.install")} (${chosen.length})` : t("bulk.install")}
+              </DialogButton>
+            </Focusable>
+          </PanelSectionRow>
+          {installable.length ? (
+            <PanelSectionRow>
+              <ButtonItem layout="below" onClick={() => setPicked(all ? [] : installable.map((app) => app.id))}>
+                {t(all ? "bulk.clear" : "bulk.selectAll")}
+              </ButtonItem>
+            </PanelSectionRow>
+          ) : <PanelSectionRow><div className="armada-store-message">{t("bulk.allInstalled")}</div></PanelSectionRow>}
+          {installable.map((app) => (
+            <AppPickRow
+              key={app.id}
+              app={app}
+              checked={chosen.includes(app.id)}
+              onChange={(on) => setPicked(on ? [...chosen, app.id] : chosen.filter((id) => id !== app.id))}
+            />
+          ))}
+        </PanelSection>
+      </BackOnB>
+    );
+  }
+  return (
+    <BackOnB key="list" onBack={() => manager.setView(null)}>
+      <PanelSection title={title}>
+        <PanelSectionRow>
+          <ButtonItem layout="below" onClick={() => manager.setView(null)}>{t("common.back")}</ButtonItem>
+        </PanelSectionRow>
+        {installable.length ? (
+          <PanelSectionRow>
+            <ButtonItem layout="below" onClick={() => setPicked([])}>{t("bulk.select")}</ButtonItem>
+          </PanelSectionRow>
+        ) : null}
+        <AppRows manager={manager} apps={apps} />
+      </PanelSection>
+    </BackOnB>
   );
 }
 
@@ -72,64 +154,88 @@ export function UpdatesScreen({ manager }: { manager: Manager }) {
   const message = updatesMessage(manager);
   const busy = !!running.length;
   return (
-    <PanelSection title={t("updates.title")}>
-      <PanelSectionRow>
-        <Focusable className="armada-store-toolbar">
-          <DialogButton className="armada-store-tool" aria-label={t("common.back")}
-            onOKActionDescription={t("common.back")} onClick={() => manager.setView(null)}>{backIcon}</DialogButton>
-          <DialogButton className="armada-store-primary" disabled={!startable.length} onClick={updateAll}>
-            {startable.length ? `${t("updates.updateAll")} (${startable.length})` : t("updates.updateAll")}
-          </DialogButton>
-          <DialogButton className="armada-store-tool" aria-label={t(busy ? "updates.cancelAll" : "updates.check")}
-            onOKActionDescription={t(busy ? "updates.cancelAll" : "updates.check")}
-            disabled={!busy && (!status || status.updateCheck === "checking")}
-            onClick={busy ? cancelAll : checkForUpdates}>{busy ? cancelIcon : updatesIcon}</DialogButton>
-        </Focusable>
-      </PanelSectionRow>
-      {message && <PanelSectionRow><div className="armada-store-message">{message}</div></PanelSectionRow>}
-      <AppRows manager={manager} apps={listed} detailed />
-    </PanelSection>
+    <BackOnB onBack={() => manager.setView(null)}>
+      <PanelSection title={t("updates.title")}>
+        <PanelSectionRow>
+          <Focusable className="armada-store-toolbar">
+            <DialogButton className="armada-store-tool" aria-label={t("common.back")}
+              onOKActionDescription={t("common.back")} onClick={() => manager.setView(null)}>{backIcon}</DialogButton>
+            <DialogButton className="armada-store-primary" disabled={!startable.length} onClick={updateAll}>
+              {startable.length ? `${t("updates.updateAll")} (${startable.length})` : t("updates.updateAll")}
+            </DialogButton>
+            <DialogButton className="armada-store-tool" aria-label={t(busy ? "updates.cancelAll" : "updates.check")}
+              onOKActionDescription={t(busy ? "updates.cancelAll" : "updates.check")}
+              disabled={!busy && (!status || status.updateCheck === "checking")}
+              onClick={busy ? cancelAll : checkForUpdates}>{busy ? cancelIcon : updatesIcon}</DialogButton>
+          </Focusable>
+        </PanelSectionRow>
+        {message && <PanelSectionRow><div className="armada-store-message">{message}</div></PanelSectionRow>}
+        <AppRows manager={manager} apps={listed} detailed />
+      </PanelSection>
+    </BackOnB>
+  );
+}
+
+// The screen the menu last opened, so coming back focuses its row. Module
+// scope: the menu unmounts while that screen is open.
+let opened: string | null = null;
+
+function MenuRow({ view, onOpen, children }: { view: string; onOpen: (view: string) => void; children: ReactNode }) {
+  return (
+    <PanelSectionRow>
+      <div data-armada-view={view}>
+        <ButtonItem layout="below" onClick={() => onOpen(view)}>
+          <div className="armada-store-row">{children}</div>
+        </ButtonItem>
+      </div>
+    </PanelSectionRow>
   );
 }
 
 // The panel's first screen: one row per section, with any active job's
 // progress, then updates and whatever the plugin adds below.
 export function SectionMenu({ manager, title, children }: { manager: Manager; title: string; children?: ReactNode }) {
-  const { catalog, jobs, locale, pendingUpdates, setView, categoryApps } = manager;
+  const { catalog, jobs, locale, pendingUpdates, categoryApps } = manager;
+  const { nav, root } = useClaimFocus((element) => {
+    const view = opened;
+    opened = null;
+    return view !== null && element.querySelector<HTMLElement>(`[data-armada-view="${CSS.escape(view)}"]`)
+      ?.querySelector<HTMLElement>('[tabindex], button, [role="button"]');
+  });
+  const open = (view: string) => {
+    opened = view;
+    manager.setView(view);
+  };
   return (
-    <PanelSection title={title}>
-      {catalog?.notice && <PanelSectionRow><div>{catalog.notice}</div></PanelSectionRow>}
-      {(catalog?.categories || []).map((category) => {
-        const activeJob = categoryApps(category.id)
-          .map((app) => jobs.get(app.id))
-          .find((job) => isActive(job));
-        const state = activeJob ? (activeJob.percent != null ? `${activeJob.percent}%` : "...") : "";
-        return (
-          <PanelSectionRow key={category.id}>
-            <ButtonItem layout="below" onClick={() => setView(category.id)}>
-              <div className="armada-store-row">
-                {categoryIcon(category)}
-                <div className="armada-store-row-text">
-                  <div className="armada-store-row-name">{categoryTitle(category, locale)}</div>
-                </div>
-                {state && <div className="armada-store-row-state">{state}</div>}
+    <SteamNavigation ref={root} navRef={nav} flow-children="column">
+      <PanelSection title={title}>
+        {catalog?.notice && <PanelSectionRow><div>{catalog.notice}</div></PanelSectionRow>}
+        {(catalog?.categories || []).map((category) => {
+          const activeJob = categoryApps(category.id)
+            .map((app) => jobs.get(app.id))
+            .find((job) => isActive(job));
+          const state = activeJob ? (activeJob.percent != null ? `${activeJob.percent}%` : "...") : "";
+          return (
+            <MenuRow key={category.id} view={category.id} onOpen={open}>
+              {categoryIcon(category)}
+              <div className="armada-store-row-text">
+                <div className="armada-store-row-name">{categoryTitle(category, locale)}</div>
               </div>
-            </ButtonItem>
-          </PanelSectionRow>
-        );
-      })}
-      {!!catalog?.categories.length && <PanelSectionRow>
-        <ButtonItem layout="below" onClick={() => setView(UPDATES_VIEW)}>
-          <div className="armada-store-row">
+              {state && <div className="armada-store-row-state">{state}</div>}
+            </MenuRow>
+          );
+        })}
+        {!!catalog?.categories.length && (
+          <MenuRow view={UPDATES_VIEW} onOpen={open}>
             {updatesIcon}
             <div className="armada-store-row-text">
               <div className="armada-store-row-name">{t("updates.title")}</div>
             </div>
             {!!pendingUpdates.length && <div className="armada-store-badge">{pendingUpdates.length}</div>}
-          </div>
-        </ButtonItem>
-      </PanelSectionRow>}
-      {children}
-    </PanelSection>
+          </MenuRow>
+        )}
+        {children}
+      </PanelSection>
+    </SteamNavigation>
   );
 }
