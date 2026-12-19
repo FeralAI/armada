@@ -1,7 +1,7 @@
 import asyncio
 
 import armada_store  # configures the shared engine before anything uses it
-from armada_apps import catalog, installers, jobs, session, records, updates, userfs
+from armada_apps import catalog, installers, jobs, proc, session, records, updates, userfs
 from armada_store import android, remote_catalog, shortcuts
 
 
@@ -13,6 +13,7 @@ class Plugin:
         return await asyncio.to_thread(android.import_local, path)
 
     async def _main(self):
+        proc.exit_on_sigterm(android.stop)
         await asyncio.to_thread(userfs.sweep_staging)
 
     async def _unload(self):
