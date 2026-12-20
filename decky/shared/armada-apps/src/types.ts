@@ -18,6 +18,7 @@ export interface CatalogApp {
   imported: boolean;
   canInstall?: boolean;
   retired?: boolean;
+  // Added or replaced by a file in the user's own catalog folder.
   desktopOnly: boolean;
   removable: boolean;
   // The app has config templates it can restore.
