@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - decky/armada-store/catalog-v*.json
+      - decky/armada-store/icons/**
   workflow_dispatch:
 
 permissions:
