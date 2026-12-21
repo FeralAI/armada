@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Check Armada Store catalogs the way a Store built from this checkout reads
-them: every category and entry must pass, and every category icon must be a
-usable SVG. Merging publishes, so a rejected entry would vanish from every
-Store. Usage: tools/check-store-catalog.py [catalog ...]"""
+them: every category and entry must pass, every category icon must be a
+usable SVG, and every art slot must be one a device would use. Merging
+publishes, so a rejected entry would vanish from every Store.
+Usage: tools/check-store-catalog.py [catalog ...]"""
 import os
 import re
 import shlex
@@ -22,7 +23,7 @@ os.environ["DECKY_PLUGIN_DIR"] = str(STORE)
 sys.path[:0] = [str(ROOT / "decky/shared/armada-apps/py_modules"), str(STORE / "py_modules")]
 
 import armada_store  # noqa: E402,F401  configures the engine as the Store
-from armada_apps import catalog, icons, target  # noqa: E402
+from armada_apps import art, catalog, icons, target  # noqa: E402
 
 # A feature no profile exports yet still needs its name here.
 FEATURES = frozenset(("dual-screen", "hdr", "gyro", "npu", "rgb"))
@@ -135,6 +136,7 @@ def problems(path, devices=None, vocabulary=()):
         elif isinstance(app, dict) and "devices" in app and devices is not None:
             found += ["app {}: {}".format(app["id"], error)
                       for error in devices_problems(app, devices, vocabulary)]
+        found += ["app {}: {}".format(app.get("id"), error) for error in art.problems(app)]
     return found
 
 

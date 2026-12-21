@@ -7,6 +7,9 @@ export interface LaunchSpec {
   controllerTemplate?: string;
 }
 
+// Steam takes art as base64, but a shortcut's icon only as a file path.
+export type ArtImage = { data: string; ext: "png" | "jpg" } | { path: string } | null;
+
 export interface CatalogApp {
   id: string;
   name: string;
@@ -24,6 +27,8 @@ export interface CatalogApp {
   // The app has config templates it can restore.
   hasConfig?: boolean;
   launch: LaunchSpec | null;
+  // Slot names, not URLs.
+  art?: string[];
 }
 
 export interface CatalogCategory {
