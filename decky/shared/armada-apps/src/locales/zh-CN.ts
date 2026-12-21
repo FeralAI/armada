@@ -36,6 +36,7 @@ export const zhCN = {
   "actions.install": "安装",
   "actions.switchToDesktop": "切换到桌面模式",
   "actions.removeFromSteam": "从 Steam 移除",
+  "actions.refreshArtwork": "Refresh Artwork",
   "actions.removeFromStore": "从商店移除",
   "actions.resetConfiguration": "重置设置",
   "actions.reset": "重置",
@@ -45,6 +46,7 @@ export const zhCN = {
   "actions.addNonSteamGame": "添加非 Steam 游戏",
   "notifications.addedToSteam": "已添加到 Steam",
   "notifications.removedFromSteam": "已从 Steam 移除",
+  "notifications.artworkRefreshed": "Artwork updated",
   "notifications.restartSteamToUse": "已安装，重启 Steam 后可用",
   "notifications.configurationReset": "设置已重置",
   "notifications.couldNotAdd": "无法添加",
@@ -82,6 +84,7 @@ export const zhCN = {
   "errors.shortcutNotCreated": "Steam 未能创建快捷方式",
   "errors.launchApiUnavailable": "Steam 启动 API 不可用",
   "errors.compatibilitySettingsUnavailable": "Steam 兼容性设置不可用",
+  "errors.artworkUnavailable": "Artwork could not be loaded",
   "notes.paidAppsUnsupported": "不支持付费应用",
   "notes.deviceOrSessionUnavailable": "无法在此设备或匿名会话中使用",
 } as const satisfies Record<TranslationKey, string>;
