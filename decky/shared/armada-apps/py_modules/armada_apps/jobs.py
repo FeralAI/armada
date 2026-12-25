@@ -39,7 +39,7 @@ class Job:
         }
 
 
-def start(app_id, action):
+def start(app_id, action, first=False):
     if action not in ("install", "uninstall", "replace") and action not in profile.tasks:
         raise ValueError("Unknown action: " + str(action))
     app = catalog.find_app(app_id)
@@ -54,7 +54,7 @@ def start(app_id, action):
     with _lock:
         if _active(app_id):
             raise ValueError("Already in progress")
-        return _enqueue(app_id, action, app).snapshot()
+        return _enqueue(app_id, action, app, first).snapshot()
 
 
 def _active(app_id):
@@ -62,12 +62,15 @@ def _active(app_id):
     return job is not None and job.phase in ACTIVE_PHASES
 
 
-def _enqueue(app_id, action, app):
+def _enqueue(app_id, action, app, first=False):
     global _worker
     job = Job(app_id, action, app)
     _jobs[app_id] = job
     _jobs.move_to_end(app_id)
-    _queue.append(app_id)
+    if first:
+        _queue.insert(0, app_id)
+    else:
+        _queue.append(app_id)
     if _worker is None or not _worker.is_alive():
         _worker = threading.Thread(target=_run, name=profile.name + "-jobs", daemon=True)
         _worker.start()
@@ -178,7 +181,8 @@ def _queue_next(job):
     try:
         action = profile.next_task(job.app or {}, job.action)
         if action:
-            start(job.app_id, action)
+            # Ahead of other queued installs: the app is not usable until it finishes.
+            start(job.app_id, action, first=True)
     except Exception as error:
         print("{}: {} not queued: {}".format(profile.name, job.app_id, error))
 

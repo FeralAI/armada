@@ -26,6 +26,8 @@ export interface CatalogApp {
   removable: boolean;
   // The app has config templates it can restore.
   hasConfig?: boolean;
+  // Picked by Guided Setup's Recommended button.
+  recommended?: boolean;
   launch: LaunchSpec | null;
   // Slot names, not URLs.
   art?: string[];
@@ -71,6 +73,10 @@ export interface InstalledInfo {
   // When the installed release asset was uploaded.
   date?: string;
   conflicts?: Conflict[];
+  // RetroArch without a single core, so not usable yet.
+  coresMissing?: boolean;
+  // RetroArch's first download of cores and assets did not finish.
+  downloadIncomplete?: boolean;
 }
 
 export interface Update {
@@ -91,6 +97,8 @@ export interface Status {
   updateCheck?: "" | "checking" | "done" | "incomplete";
   // Updated plugins, by Decky name, still running their old code.
   reload?: string[];
+  // Where the Emulation home should be, while its card is not inserted.
+  homeMissing?: string | null;
 }
 
 export interface AndroidPage {
