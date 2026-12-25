@@ -6,7 +6,7 @@ const source = await readFile(new URL("../src/armada-apps/lib/updates.ts", impor
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 },
 });
-const { listedUpdates, startableUpdates, runningUpdates } =
+const { displayVersion, listedUpdates, startableUpdates, runningUpdates } =
   await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 
 const ids = (apps) => apps.map((app) => app.id);
@@ -29,5 +29,9 @@ assert.deepEqual(ids(startableUpdates(apps, status, new Map(), true)), ["z", "b"
 assert.deepEqual(ids(startableUpdates(apps, status, new Map([job("z", "queued"), job("b", "error")]), false)), ["b", "proton"]);
 
 assert.deepEqual(ids(runningUpdates(apps, new Map([job("z", "queued"), job("b", "done"), job("done", "removing", "uninstall")]))), ["z"]);
+
+assert.equal(displayVersion("en", "build-ffbb3493f8d33e1fbabec40182d5292a3cdc69ef"), "build-ffbb3493");
+assert.equal(displayVersion("en", "v2.6.3"), "2.6.3");
+assert.equal(displayVersion("en", "20261210-068ef39"), "20261210-068ef39");
 
 console.log("updates tests passed: listed, startable and running apps");
