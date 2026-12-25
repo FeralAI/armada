@@ -39,6 +39,7 @@
       "summary": "Emulation frontend for ROM collections",
       "category": "frontends",
       "icon": "https://gitlab.com/uploads/-/system/project/avatar/18817634/emulationstation_1024x1024.png",
+      "recommended": true,
       "install": {
         "type": "appimage",
         "releases": "https://git.es-de.org/api/v1/repos/application/es-de-frontend/releases?limit=2",
@@ -61,6 +62,7 @@
       "icon": "https://github.com/SteamGridDB.png",
       "note": "Needs Steam closed; run it from desktop mode",
       "desktopOnly": true,
+      "recommended": true,
       "install": {
         "type": "appimage",
         "releases": "https://api.github.com/repos/SteamGridDB/steam-rom-manager/releases?per_page=20",
